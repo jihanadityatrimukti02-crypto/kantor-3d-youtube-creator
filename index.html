@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kantor 3D YouTube Creator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script type="importmap">
+    {"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; background: #090d16; color: #f8fafc; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    #scene-container { width: 100vw; height: 100vh; position: fixed; inset: 0; }
+    .glass { background: rgba(15, 23, 42, 0.82); backdrop-filter: blur(12px); border: 1px solid rgba(148, 163, 184, 0.2); }
+    .scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <div id="scene-container"></div>
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="glass pointer-events-auto rounded-xl px-3.5 py-2 flex items-center gap-3 shadow-lg"><div class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></div><div><div class="text-sm font-semibold leading-tight">Kantor 3D YouTube</div><div id="zone-indicator" class="text-[11px] text-slate-300">Zona: Ruang Utama</div></div></div>
+    <div class="glass pointer-events-auto rounded-xl p-1.5 flex flex-wrap items-center gap-1.5 shadow-lg">
+      <button id="btn-cam-mode" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-600/60">Kamera: Orbit</button>
+      <button id="btn-yt" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-600 hover:bg-rose-500 text-white">Dasbor YT</button>
+      <button id="btn-kanban" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white">Alur Kerja</button>
+      <button id="btn-create" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white">Buat Konten</button>
+    </div>
+  </header>
+  <div class="fixed bottom-3 left-3 z-20 glass rounded-xl px-3 py-2 text-[11px] text-slate-300 max-w-sm"><span class="font-semibold text-white">Orbit:</span> drag &amp; scroll. <span class="font-semibold text-white">FPS:</span> klik layar (pointer lock) lalu <span class="text-sky-300">WASD</span> / panah. Klik NPC untuk ngobrol.</div>
+  <div id="npc-toast" class="hidden fixed bottom-3 right-3 z-20 glass rounded-xl p-3.5 max-w-xs shadow-xl"><div class="flex items-center justify-between gap-2 mb-1"><div id="npc-name" class="text-xs font-bold text-sky-300">NPC</div><button id="npc-close" class="text-xs text-slate-400 hover:text-white">✕</button></div><p id="npc-msg" class="text-xs text-slate-200 leading-relaxed"></p></div>
+  <section id="modal-yt" class="hidden fixed inset-0 z-30 bg-black/60 flex items-center justify-center p-4"><div class="glass w-full max-w-lg rounded-2xl p-5 shadow-2xl space-y-4">
+    <div class="flex items-center justify-between"><h2 class="text-base font-bold">Dasbor YouTube (OAuth &amp; Data API v3)</h2><button data-close="modal-yt" class="text-slate-400 hover:text-white">✕</button></div>
+    <div class="space-y-2"><label class="block text-xs text-slate-300">Google OAuth Client ID (Web application)</label><div class="flex gap-2"><input id="client-id-input" type="text" placeholder="xxxx.apps.googleusercontent.com" class="flex-1 rounded-lg bg-slate-900/90 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400" /><button id="btn-save-client" class="px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-medium">Simpan</button></div></div>
+    <div class="flex flex-wrap gap-2"><button id="btn-oauth-login" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold">Login Google OAuth</button><button id="btn-yt-refresh" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-medium">Muat Ulang</button><button id="btn-yt-demo" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-medium">Data Demo</button></div>
+    <div id="yt-status" class="text-xs text-amber-300">Status: Belum login</div>
+    <div class="grid grid-cols-3 gap-2.5"><div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3"><div class="text-[11px] text-slate-400">Subscriber</div><div id="yt-subs" class="text-lg font-bold mt-0.5">-</div></div><div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3"><div class="text-[11px] text-slate-400">Total Views</div><div id="yt-views" class="text-lg font-bold mt-0.5">-</div></div><div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3"><div class="text-[11px] text-slate-400">Jumlah Video</div><div id="yt-videos" class="text-lg font-bold mt-0.5">-</div></div></div>
+    <div id="yt-channel-title" class="text-xs text-slate-300">Channel: -</div>
+  </div></section>
+  <section id="modal-kanban" class="hidden fixed inset-0 z-30 bg-black/60 flex items-center justify-center p-4"><div class="glass w-full max-w-4xl rounded-2xl p-5 shadow-2xl space-y-4 max-h-[88vh] flex flex-col">
+    <div class="flex items-center justify-between"><h2 class="text-base font-bold">Alur Kerja Konten (Kanban)</h2><button data-close="modal-kanban" class="text-slate-400 hover:text-white">✕</button></div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 overflow-y-auto scroll-thin flex-1"><div class="rounded-xl bg-slate-900/75 border border-slate-800 p-3 space-y-2"><div class="text-xs font-bold text-amber-300">IDE</div><div id="col-IDE" class="space-y-2"></div></div><div class="rounded-xl bg-slate-900/75 border border-slate-800 p-3 space-y-2"><div class="text-xs font-bold text-sky-300">PRODUKSI</div><div id="col-PRODUKSI" class="space-y-2"></div></div><div class="rounded-xl bg-slate-900/75 border border-slate-800 p-3 space-y-2"><div class="text-xs font-bold text-emerald-300">PENJADWALAN</div><div id="col-PENJADWALAN" class="space-y-2"></div></div></div>
+  </div></section>
+  <section id="modal-create" class="hidden fixed inset-0 z-30 bg-black/60 flex items-center justify-center p-4"><div class="glass w-full max-w-lg rounded-2xl p-5 shadow-2xl space-y-4">
+    <div class="flex items-center justify-between"><h2 class="text-base font-bold">Buat Konten (Draft AI)</h2><button data-close="modal-create" class="text-slate-400 hover:text-white">✕</button></div>
+    <div class="space-y-3"><div><label class="block text-xs text-slate-300 mb-1">Topik / Ide Video</label><input id="topic-input" type="text" placeholder="Contoh: Review setup studio murah 2026" class="w-full rounded-lg bg-slate-900/90 border border-slate-700 px-3 py-2 text-xs text-white" /></div><div class="flex gap-2"><button id="btn-gen-draft" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold">Generate Judul, Hook &amp; Tag</button><button id="btn-send-kanban" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold">Kirim ke Alur Kerja (IDE)</button></div><textarea id="draft-output" rows="6" placeholder="Hasil draft akan muncul di sini..." class="w-full rounded-lg bg-slate-900/90 border border-slate-700 p-3 text-xs text-slate-100 scroll-thin"></textarea></div>
+  </div></section>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const STORAGE_KEYS = { clientId: 'yt3d_oauth_client_id', kanban: 'yt3d_kanban_items_v1' };
+    let accessToken = null;
+    let tokenClient = null;
+    let cameraMode = 'orbit';
+    const defaultKanban = [
+      { id: 'k1', title: 'Riset topik Shorts mingguan', hook: '3 kesalahan editing yang bikin retensi turun', stage: 'IDE' },
+      { id: 'k2', title: 'B-Roll Studio & Lighting', hook: 'Setup lampu utama cuma 1 titik', stage: 'PRODUKSI' },
+      { id: 'k3', title: 'Q&A Subscriber Bulanan', hook: 'Jawab pertanyaan paling sering masuk', stage: 'PENJADWALAN' }
+    ];
+    let kanbanItems = loadKanban();
+    function loadKanban() {
+      try { const raw = localStorage.getItem(STORAGE_KEYS.kanban); return raw ? JSON.parse(raw) : defaultKanban; }
+      catch { return defaultKanban; }
+    }
+    function saveKanban() { localStorage.setItem(STORAGE_KEYS.kanban, JSON.stringify(kanbanItems)); renderKanban(); }
+
+    const container = document.getElementById('scene-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#090d16');
+    scene.fog = new THREE.FogExp2('#090d16', 0.018);
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 160);
+    camera.position.set(0, 14, 24);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.maxPolarAngle = Math.PI * 0.48;
+    controls.target.set(0, 1, 0);
+    scene.add(new THREE.HemisphereLight('#cbd5e1', '#1e293b', 0.95));
+    const dirLight = new THREE.DirectionalLight('#f8fafc', 1.2);
+    dirLight.position.set(16, 26, 14); dirLight.castShadow = true; scene.add(dirLight);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(54, 38), new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.85, metalness: 0.1 }));
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+    const grid = new THREE.GridHelper(54, 27, '#334155', '#1e293b'); grid.position.y = 0.01; scene.add(grid);
+    const zones = [
+      { name: 'Ruang Utama', x: -15, z: -9, color: '#38bdf8' }, { name: 'Studio Shooting', x: 0, z: -9, color: '#f43f5e' }, { name: 'Editing Bay', x: 15, z: -9, color: '#a855f7' },
+      { name: 'Ruang Riset & SEO', x: -15, z: 9, color: '#eab308' }, { name: 'Ruang Rapat Konten', x: 0, z: 9, color: '#10b981' }, { name: 'Lounge & Kopi', x: 15, z: 9, color: '#fb923c' }
+    ];
+    zones.forEach((z) => {
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(12, 0.18, 9), new THREE.MeshStandardMaterial({ color: z.color, transparent: true, opacity: 0.22, roughness: 0.6 }));
+      pad.position.set(z.x, 0.09, z.z); pad.receiveShadow = true; scene.add(pad);
+      const desk = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.85, 1.5), new THREE.MeshStandardMaterial({ color: '#1f2937', roughness: 0.5 }));
+      desk.position.set(z.x, 0.48, z.z - 1.4); desk.castShadow = true; scene.add(desk);
+      const monitor = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.12), new THREE.MeshStandardMaterial({ color: z.color, emissive: z.color, emissiveIntensity: 0.45 }));
+      monitor.position.set(z.x, 1.35, z.z - 1.65); scene.add(monitor);
+    });
+    const npcData = [
+      { name: 'Maya (Produser)', x: -15, z: -6.8, color: '#38bdf8', msg: 'Cek Alur Kerja untuk menyetujui video dari IDE ke PRODUKSI.' },
+      { name: 'Raka (Director)', x: 0, z: -6.8, color: '#f43f5e', msg: 'Pastikan key light menyala dan audio tidak clipping sebelum take.' },
+      { name: 'Nadia (Editor)', x: 15, z: -6.8, color: '#a855f7', msg: 'Cut 3 detik pertama paling menentukan retensi Shorts.' },
+      { name: 'Bima (Analis YT)', x: -15, z: 11.2, color: '#eab308', msg: 'Buka Dasbor YT lalu login Google OAuth untuk melihat statistik real.' },
+      { name: 'Sinta (Scriptwriter)', x: 0, z: 11.2, color: '#10b981', msg: 'Pakai menu Buat Konten untuk meracik hook & tag cepat.' }
+    ];
+    const npcMeshes = [];
+    npcData.forEach((n) => {
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 1.0, 6, 12), new THREE.MeshStandardMaterial({ color: n.color, roughness: 0.4 }));
+      body.position.y = 1.0; body.castShadow = true; group.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16), new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.3 }));
+      head.position.y = 1.95; group.add(head); group.position.set(n.x, 0, n.z); group.userData = n; scene.add(group); npcMeshes.push(body, head);
+    });
+    const raycaster = new THREE.Raycaster(); const pointer = new THREE.Vector2();
+    const toast = document.getElementById('npc-toast'); const toastName = document.getElementById('npc-name'); const toastMsg = document.getElementById('npc-msg');
+    document.getElementById('npc-close').addEventListener('click', () => toast.classList.add('hidden'));
+    const keys = {}; let yaw = 0; let pitch = -0.12;
+    window.addEventListener('keydown', (e) => { keys[e.code] = true; });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+    renderer.domElement.addEventListener('click', (e) => {
+      const rect = renderer.domElement.getBoundingClientRect(); pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1; pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera); const hits = raycaster.intersectObjects(npcMeshes, false);
+      if (hits.length > 0) { const data = hits[0].object.parent.userData; toastName.textContent = data.name; toastMsg.textContent = data.msg; toast.classList.remove('hidden'); return; }
+      if (cameraMode === 'fps' && document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock?.();
+    });
+    document.addEventListener('mousemove', (e) => { if (cameraMode !== 'fps' || document.pointerLockElement !== renderer.domElement) return; yaw -= e.movementX * 0.0025; pitch = Math.max(-1.2, Math.min(1.2, pitch - e.movementY * 0.0025)); });
+    const btnCamMode = document.getElementById('btn-cam-mode');
+    btnCamMode.addEventListener('click', () => {
+      if (cameraMode === 'orbit') { cameraMode = 'fps'; controls.enabled = false; camera.position.set(0, 2.2, 16); yaw = 0; pitch = 0; btnCamMode.textContent = 'Kamera: FPS (WASD)'; }
+      else { cameraMode = 'orbit'; if (document.pointerLockElement === renderer.domElement) document.exitPointerLock?.(); controls.enabled = true; camera.position.set(0, 14, 24); controls.target.set(0, 1, 0); btnCamMode.textContent = 'Kamera: Orbit'; }
+    });
+    const openModal = (id) => document.getElementById(id).classList.remove('hidden');
+    const closeModal = (id) => document.getElementById(id).classList.add('hidden');
+    document.getElementById('btn-yt').addEventListener('click', () => openModal('modal-yt'));
+    document.getElementById('btn-kanban').addEventListener('click', () => { renderKanban(); openModal('modal-kanban'); });
+    document.getElementById('btn-create').addEventListener('click', () => openModal('modal-create'));
+    document.querySelectorAll('[data-close]').forEach((btn) => btn.addEventListener('click', () => closeModal(btn.dataset.close)));
+    function renderKanban() {
+      ['IDE', 'PRODUKSI', 'PENJADWALAN'].forEach((stage) => {
+        const el = document.getElementById(`col-${stage}`); el.innerHTML = '';
+        kanbanItems.filter((item) => item.stage === stage).forEach((item) => {
+          const card = document.createElement('div'); card.className = 'rounded-lg bg-slate-800/90 border border-slate-700 p-2.5 space-y-1.5';
+          const nextStage = stage === 'IDE' ? 'PRODUKSI' : stage === 'PRODUKSI' ? 'PENJADWALAN' : null;
+          card.innerHTML = `<div class="text-xs font-semibold text-white">${escapeHtml(item.title)}</div><div class="text-[11px] text-slate-300">${escapeHtml(item.hook)}</div><div class="flex items-center justify-between pt-1">${nextStage ? `<button data-move="${item.id}" data-to="${nextStage}" class="text-[10px] px-2 py-1 rounded bg-sky-600 hover:bg-sky-500">Setujui → ${nextStage}</button>` : '<span class="text-[10px] text-emerald-300 font-medium">Siap Tayang</span>'}<button data-del="${item.id}" class="text-[10px] text-slate-400 hover:text-rose-400">Hapus</button></div>`;
+          el.appendChild(card);
+        });
+      });
+      document.querySelectorAll('[data-move]').forEach((btn) => btn.addEventListener('click', () => { const target = kanbanItems.find((x) => x.id === btn.dataset.move); if (target) { target.stage = btn.dataset.to; saveKanban(); } }));
+      document.querySelectorAll('[data-del]').forEach((btn) => btn.addEventListener('click', () => { kanbanItems = kanbanItems.filter((x) => x.id !== btn.dataset.del); saveKanban(); }));
+    }
+    function escapeHtml(str) { return String(str).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+    const topicInput = document.getElementById('topic-input'); const draftOutput = document.getElementById('draft-output');
+    document.getElementById('btn-gen-draft').addEventListener('click', () => {
+      const topic = topicInput.value.trim() || 'Konten YouTube Creator';
+      draftOutput.value = [`Judul: ${topic} — Panduan Lengkap & Praktis`, `Hook (0-3 detik): Jangan mulai ${topic.toLowerCase()} sebelum tahu trik ini.`, 'Struktur: 1) Masalah umum  2) Demo langsung  3) Checklist hasil', 'Tags: #youtube #creator #tips #workflow'].join('\n');
+    });
+    document.getElementById('btn-send-kanban').addEventListener('click', () => {
+      const topic = topicInput.value.trim() || 'Draft Konten Baru'; const lines = draftOutput.value.split('\n');
+      const hookLine = lines.find((l) => l.startsWith('Hook')) || 'Siap dikembangkan di tahap IDE';
+      kanbanItems.unshift({ id: 'k_' + Date.now(), title: topic, hook: hookLine, stage: 'IDE' }); saveKanban(); closeModal('modal-create'); openModal('modal-kanban');
+    });
+    const clientIdInput = document.getElementById('client-id-input'); const ytStatus = document.getElementById('yt-status');
+    clientIdInput.value = localStorage.getItem(STORAGE_KEYS.clientId) || '';
+    document.getElementById('btn-save-client').addEventListener('click', () => { const val = clientIdInput.value.trim(); localStorage.setItem(STORAGE_KEYS.clientId, val); ytStatus.textContent = val ? 'Status: Client ID tersimpan' : 'Status: Client ID kosong'; tokenClient = null; });
+    document.getElementById('btn-oauth-login').addEventListener('click', () => {
+      const clientId = clientIdInput.value.trim();
+      if (!clientId) { ytStatus.textContent = 'Status: Isi Client ID terlebih dahulu.'; return; }
+      if (!window.google?.accounts?.oauth2) { ytStatus.textContent = 'Status: Google Identity Services belum termuat.'; return; }
+      tokenClient = window.google.accounts.oauth2.initTokenClient({ client_id: clientId, scope: 'https://www.googleapis.com/auth/youtube.readonly', callback: (resp) => {
+        if (resp.error) { ytStatus.textContent = `Status: Error OAuth (${resp.error})`; return; }
+        accessToken = resp.access_token; ytStatus.textContent = 'Status: Login berhasil, mengambil data channel...'; fetchChannelStats();
+      } });
+      tokenClient.requestAccessToken({ prompt: 'consent' });
+    });
+    async function fetchChannelStats() {
+      if (!accessToken) { ytStatus.textContent = 'Status: Belum ada token login.'; return; }
+      try {
+        const res = await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true', { headers: { Authorization: `Bearer ${accessToken}` } });
+        const data = await res.json();
+        if (!res.ok || !data.items?.length) { ytStatus.textContent = `Status: Gagal memuat channel (${data.error?.message || res.status})`; return; }
+        const ch = data.items[0]; document.getElementById('yt-channel-title').textContent = `Channel: ${ch.snippet.title}`;
+        document.getElementById('yt-subs').textContent = Number(ch.statistics.subscriberCount || 0).toLocaleString('id-ID');
+        document.getElementById('yt-views').textContent = Number(ch.statistics.viewCount || 0).toLocaleString('id-ID');
+        document.getElementById('yt-videos').textContent = Number(ch.statistics.videoCount || 0).toLocaleString('id-ID'); ytStatus.textContent = 'Status: Terhubung ke YouTube Data API v3';
+      } catch (err) { ytStatus.textContent = `Status: Kesalahan jaringan (${err.message})`; }
+    }
+    document.getElementById('btn-yt-refresh').addEventListener('click', fetchChannelStats);
+    document.getElementById('btn-yt-demo').addEventListener('click', () => {
+      document.getElementById('yt-channel-title').textContent = 'Channel: Demo Creator Studio'; document.getElementById('yt-subs').textContent = '12.400'; document.getElementById('yt-views').textContent = '485.900'; document.getElementById('yt-videos').textContent = '64'; ytStatus.textContent = 'Status: Menampilkan data demo';
+    });
+    const zoneIndicator = document.getElementById('zone-indicator'); const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate); const dt = Math.min(clock.getDelta(), 0.05);
+      if (cameraMode === 'orbit') controls.update();
+      else {
+        const euler = new THREE.Euler(pitch, yaw, 0, 'YXZ'); camera.quaternion.setFromEuler(euler); const speed = 10 * dt;
+        const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw); const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+        if (keys['KeyW'] || keys['ArrowUp']) camera.position.addScaledVector(forward, speed); if (keys['KeyS'] || keys['ArrowDown']) camera.position.addScaledVector(forward, -speed);
+        if (keys['KeyD'] || keys['ArrowRight']) camera.position.addScaledVector(right, speed); if (keys['KeyA'] || keys['ArrowLeft']) camera.position.addScaledVector(right, -speed);
+        camera.position.x = Math.max(-25, Math.min(25, camera.position.x)); camera.position.z = Math.max(-17, Math.min(17, camera.position.z));
+      }
+      const pos = cameraMode === 'orbit' ? controls.target : camera.position; let nearest = zones[0]; let bestDist = Infinity;
+      for (const z of zones) { const d = Math.hypot(pos.x - z.x, pos.z - z.z); if (d < bestDist) { bestDist = d; nearest = z; } }
+      zoneIndicator.textContent = `Zona: ${nearest.name.trim()}`; renderer.render(scene, camera);
+    }
+    window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+    renderKanban(); animate();
+  </script>
+</body>
+</html>
